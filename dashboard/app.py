@@ -201,10 +201,9 @@ section[data-testid="stSidebar"] div[data-testid="stCheckbox"] p {
 
 /* =====================================================
    PURE WHITE GRAPHS & PLOTLY CONTAINERS
+   Only the outermost container gets the card frame.
+   Nested internal Plotly divs must NOT have duplicate borders/shadows.
    ===================================================== */
-.plot-container,
-.plotly,
-.js-plotly-plot,
 div[data-testid="stPlotlyChart"],
 div[data-testid="stVegaLiteChart"],
 div[data-testid="stArrowVegaLiteChart"] {
@@ -213,8 +212,25 @@ div[data-testid="stArrowVegaLiteChart"] {
     border: 1.5px solid #cbd5e1 !important;
     border-radius: 16px !important;
     padding: 12px 16px !important;
-    box-shadow: 0 6px 24px -4px rgba(15, 23, 42, 0.06) !important;
+    box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05) !important;
     margin-bottom: 18px !important;
+    overflow: hidden !important;
+}
+
+/* Strip borders, padding, and shadows from internal nested Plotly elements */
+div[data-testid="stPlotlyChart"] .js-plotly-plot,
+div[data-testid="stPlotlyChart"] .plot-container,
+div[data-testid="stPlotlyChart"] .plotly,
+div[data-testid="stPlotlyChart"] .main-svg,
+div[data-testid="stPlotlyChart"] svg,
+div[data-testid="stPlotlyChart"] canvas {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+    background-color: transparent !important;
 }
 
 /* =====================================================
