@@ -217,18 +217,22 @@ div[data-testid="stArrowVegaLiteChart"] {
     overflow: hidden !important;
 }
 
-/* Strip borders, padding, and shadows from internal nested Plotly elements */
-div[data-testid="stPlotlyChart"] .js-plotly-plot,
-div[data-testid="stPlotlyChart"] .plot-container,
-div[data-testid="stPlotlyChart"] .plotly,
-div[data-testid="stPlotlyChart"] .main-svg,
+/* Strip duplicate borders, padding, and shadows from all internal nested elements */
+div[data-testid="stPlotlyChart"] *,
+div[data-testid="stVegaLiteChart"] *,
+div[data-testid="stArrowVegaLiteChart"] * {
+    box-shadow: none !important;
+}
+
+div[data-testid="stPlotlyChart"] div,
 div[data-testid="stPlotlyChart"] svg,
-div[data-testid="stPlotlyChart"] canvas {
+div[data-testid="stPlotlyChart"] canvas,
+div[data-testid="stVegaLiteChart"] div,
+div[data-testid="stArrowVegaLiteChart"] div {
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     padding: 0 !important;
-    margin: 0 !important;
     background: transparent !important;
     background-color: transparent !important;
 }
@@ -487,10 +491,14 @@ def create_live_line_chart(df):
         ))
 
     fig.update_layout(
+        title=dict(
+            text="Traffic Performance Dynamics",
+            font=dict(family="Space Grotesk, sans-serif", size=14, color="#0f172a")
+        ),
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(family="Plus Jakarta Sans, sans-serif", color="#0f172a", size=12),
-        margin=dict(l=45, r=20, t=25, b=40),
+        margin=dict(l=45, r=20, t=40, b=40),
         height=320,
         legend=dict(
             orientation="h",
@@ -501,18 +509,90 @@ def create_live_line_chart(df):
             font=dict(color="#0f172a", size=11)
         ),
         xaxis=dict(
-            title=dict(text="Simulation Time (seconds)", font=dict(color="#0f172a", size=12)),
+            title=dict(text="Simulation Time (seconds)", font=dict(color="#0f172a", size=11)),
             showgrid=True,
             gridcolor="#f1f5f9",
             linecolor="#cbd5e1",
             tickfont=dict(color="#0f172a")
         ),
         yaxis=dict(
-            title=dict(text="Value", font=dict(color="#0f172a", size=12)),
+            title=dict(text="Value", font=dict(color="#0f172a", size=11)),
             showgrid=True,
             gridcolor="#f1f5f9",
             linecolor="#cbd5e1",
             tickfont=dict(color="#0f172a")
+        )
+    )
+    return fig
+
+
+def create_live_reward_chart(df):
+    fig = go.Figure()
+
+    if "Step Reward" in df.columns:
+        fig.add_trace(go.Scatter(
+            x=df.index,
+            y=df["Step Reward"],
+            mode="lines+markers",
+            name="Step Reward (+ve / -ve)",
+            line=dict(color="#8b5cf6", width=2.5),
+            marker=dict(size=6, color="#8b5cf6"),
+            yaxis="y1"
+        ))
+
+    if "Cumulative Reward" in df.columns:
+        fig.add_trace(go.Scatter(
+            x=df.index,
+            y=df["Cumulative Reward"],
+            mode="lines+markers",
+            name="Cumulative Return",
+            line=dict(color="#0284c7", width=2.5),
+            marker=dict(size=5, color="#0284c7"),
+            yaxis="y2"
+        ))
+
+    fig.update_layout(
+        title=dict(
+            text="RL Policy Reward Trajectory (+ve Bonus / -ve Penalty)",
+            font=dict(family="Space Grotesk, sans-serif", size=14, color="#0f172a")
+        ),
+        paper_bgcolor="#ffffff",
+        plot_bgcolor="#ffffff",
+        font=dict(family="Plus Jakarta Sans, sans-serif", color="#0f172a", size=11),
+        margin=dict(l=45, r=45, t=40, b=40),
+        height=320,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="right",
+            x=1,
+            font=dict(color="#0f172a", size=11)
+        ),
+        xaxis=dict(
+            title=dict(text="Simulation Time (seconds)", font=dict(color="#0f172a", size=11)),
+            showgrid=True,
+            gridcolor="#f1f5f9",
+            linecolor="#cbd5e1",
+            tickfont=dict(color="#0f172a")
+        ),
+        yaxis=dict(
+            title=dict(text="Step Reward (+ve / -ve)", font=dict(color="#8b5cf6", size=11)),
+            showgrid=True,
+            gridcolor="#f1f5f9",
+            linecolor="#cbd5e1",
+            tickfont=dict(color="#8b5cf6"),
+            zeroline=True,
+            zerolinecolor="#64748b",
+            zerolinewidth=1.8
+        ),
+        yaxis2=dict(
+            title=dict(text="Cumulative Return", font=dict(color="#0284c7", size=11)),
+            overlaying="y",
+            side="right",
+            showgrid=False,
+            linecolor="#cbd5e1",
+            tickfont=dict(color="#0284c7")
         )
     )
     return fig
@@ -643,15 +723,31 @@ with st.sidebar:
 
     st.divider()
 
-    st.markdown("#### Simulation Traffic Mode")
+    st.markdown("#### Simulation Duration & Traffic Flow")
     sim_mode = st.radio(
-        "Flow Mode:",
+        "Run Duration Mode:",
         [
-            "Infinite Non-Stop (Random Arrivals)",
+            "Continuous Non-Stop (Infinite)",
+            "Custom Timed Duration",
             "600-Second Standard Benchmark"
         ],
         index=0
     )
+
+    if sim_mode == "Custom Timed Duration":
+        custom_duration = st.slider(
+            "Target Duration (seconds):",
+            min_value=60,
+            max_value=3600,
+            value=300,
+            step=60,
+            help="Choose how many seconds to run the simulation before automatically finishing."
+        )
+        max_duration_sec = custom_duration
+    elif sim_mode == "600-Second Standard Benchmark":
+        max_duration_sec = 600
+    else:
+        max_duration_sec = None
 
     use_random_seed = st.checkbox("Randomize seed on each launch", value=True)
     if not use_random_seed:
@@ -680,11 +776,10 @@ with c_main:
     st.markdown('<p class="section-desc">Launch the native SUMO-GUI window on your desktop. Vehicles, lane stop-bars, and emergency ambulances animate in real time.</p>', unsafe_allow_html=True)
 
 with c_info:
-    is_infinite_run = "Infinite" in sim_mode
-    max_duration_sec = None if is_infinite_run else 600
+    runtime_label = "Continuous Non-Stop" if max_duration_sec is None else f"{max_duration_sec} seconds"
     st.info(
         f"**Topology:** `{'2-Intersection Corridor (J1 West, J2 East)' if is_corridor else '1-Intersection Isolated'}`\n\n"
-        f"**Target Runtime:** {'Continuous' if is_infinite_run else '600 seconds'}\n\n"
+        f"**Target Runtime:** `{runtime_label}`\n\n"
         f"**Controller:** `{controller_choice.split('(')[0].strip()}`"
     )
 
@@ -696,7 +791,13 @@ progress_bar = st.progress(0)
 live_metrics = st.empty()
 reward_display = st.empty()
 consensus_display = st.empty()
-chart_area = st.empty()
+
+c_plot1, c_plot2 = st.columns(2)
+with c_plot1:
+    chart_area_traffic = st.empty()
+with c_plot2:
+    chart_area_reward = st.empty()
+
 history_table = st.empty()
 
 # =====================================================
@@ -772,8 +873,10 @@ if start_sim:
     )
 
     chart_history = []
+    reward_history = []
     step_history = []
     consensus_stats = {"agreements": 0, "disagreements": 0}
+    chart_key_counter = [0]
 
     reward_data = {
         "total_reward": 0.0,
@@ -847,9 +950,32 @@ if start_sim:
             })
 
             if chart_history:
-                chart_df = pd.DataFrame(chart_history).set_index("Time (s)")
-                fig_live = create_live_line_chart(chart_df)
-                chart_area.plotly_chart(fig_live, use_container_width=True, theme=None)
+                try:
+                    chart_df = pd.DataFrame(chart_history).set_index("Time (s)")
+                    fig_live = create_live_line_chart(chart_df)
+                    chart_key_counter[0] += 1
+                    chart_area_traffic.plotly_chart(
+                        fig_live,
+                        use_container_width=True,
+                        theme=None,
+                        key=f"live_traffic_chart_{chart_key_counter[0]}"
+                    )
+                except Exception:
+                    pass
+
+            if reward_history:
+                try:
+                    rew_df = pd.DataFrame(reward_history).set_index("Time (s)")
+                    fig_reward = create_live_reward_chart(rew_df)
+                    chart_key_counter[0] += 1
+                    chart_area_reward.plotly_chart(
+                        fig_reward,
+                        use_container_width=True,
+                        theme=None,
+                        key=f"live_reward_chart_{chart_key_counter[0]}"
+                    )
+                except Exception:
+                    pass
 
     metrics = TrafficMetrics(
         on_update=update_live,
@@ -937,6 +1063,26 @@ if start_sim:
                 "Amb Wait (s)": round(step_results["average_ambulance_waiting_time"], 2),
                 "Preemption": "ACTIVE" if env.emergency_override_during_step else "-"
             })
+
+            reward_history.append({
+                "Time (s)": round(step_results["simulation_time"], 1),
+                "Step Reward": round(reward, 2),
+                "Cumulative Reward": round(reward_data["total_reward"], 2),
+            })
+
+            if reward_history:
+                try:
+                    rew_df = pd.DataFrame(reward_history).set_index("Time (s)")
+                    fig_reward = create_live_reward_chart(rew_df)
+                    chart_key_counter[0] += 1
+                    chart_area_reward.plotly_chart(
+                        fig_reward,
+                        use_container_width=True,
+                        theme=None,
+                        key=f"live_reward_chart_{chart_key_counter[0]}"
+                    )
+                except Exception:
+                    pass
 
             # Render custom pure-white responsive HTML table (shows recent 25 steps)
             recent_steps = step_history[-25:][::-1]
@@ -1029,7 +1175,7 @@ if os.path.exists(CSV_PATH):
                 "Average Waiting Time (seconds)",
                 bar_color="#0284c7"
             )
-            st.plotly_chart(fig_wait, use_container_width=True, theme=None)
+            st.plotly_chart(fig_wait, use_container_width=True, theme=None, key="benchmark_matrix_wait_time_chart")
 
         with c_right:
             series_amb = df.set_index("Controller")["average_ambulance_waiting_time_Mean"]
@@ -1039,7 +1185,7 @@ if os.path.exists(CSV_PATH):
                 "Ambulance Waiting Time (seconds)",
                 bar_color="#ef4444"
             )
-            st.plotly_chart(fig_amb, use_container_width=True, theme=None)
+            st.plotly_chart(fig_amb, use_container_width=True, theme=None, key="benchmark_matrix_ambulance_chart")
 
     with tab2:
         display_df = df[[
