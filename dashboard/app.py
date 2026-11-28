@@ -215,6 +215,9 @@ div[data-testid="stArrowVegaLiteChart"] {
     box-shadow: 0 4px 16px -2px rgba(15, 23, 42, 0.05) !important;
     margin-bottom: 18px !important;
     overflow: hidden !important;
+    isolation: isolate !important;
+    position: relative !important;
+    z-index: 1 !important;
 }
 
 /* Strip duplicate borders, padding, and shadows from all internal nested elements */
@@ -233,6 +236,13 @@ div[data-testid="stArrowVegaLiteChart"] div {
     border-radius: 0 !important;
     box-shadow: none !important;
     padding: 0 !important;
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+}
+
+/* SVG and canvas must be truly transparent so Plotly's own bg shows */
+div[data-testid="stPlotlyChart"] svg,
+div[data-testid="stPlotlyChart"] canvas {
     background: transparent !important;
     background-color: transparent !important;
 }
@@ -530,13 +540,16 @@ def create_live_reward_chart(df):
     fig = go.Figure()
 
     if "Step Reward" in df.columns:
+        step_vals = df["Step Reward"]
+        # Color each marker green (+ve) or red (-ve)
+        colors = ["#059669" if v >= 0 else "#ef4444" for v in step_vals]
         fig.add_trace(go.Scatter(
             x=df.index,
-            y=df["Step Reward"],
+            y=step_vals,
             mode="lines+markers",
             name="Step Reward (+ve / -ve)",
-            line=dict(color="#8b5cf6", width=2.5),
-            marker=dict(size=6, color="#8b5cf6"),
+            line=dict(color="#8b5cf6", width=2),
+            marker=dict(size=5, color=colors),
             yaxis="y1"
         ))
 
@@ -544,12 +557,20 @@ def create_live_reward_chart(df):
         fig.add_trace(go.Scatter(
             x=df.index,
             y=df["Cumulative Reward"],
-            mode="lines+markers",
+            mode="lines",
             name="Cumulative Return",
-            line=dict(color="#0284c7", width=2.5),
-            marker=dict(size=5, color="#0284c7"),
+            line=dict(color="#0284c7", width=2.5, dash="solid"),
             yaxis="y2"
         ))
+
+    # Compute a sane y1 range that always spans both sides of zero
+    if "Step Reward" in df.columns and len(df) > 0:
+        rmin = float(df["Step Reward"].min())
+        rmax = float(df["Step Reward"].max())
+        pad = max(abs(rmin), abs(rmax), 1) * 0.3
+        y1_range = [min(rmin - pad, -1), max(rmax + pad, 1)]
+    else:
+        y1_range = [-5, 5]
 
     fig.update_layout(
         title=dict(
@@ -559,7 +580,7 @@ def create_live_reward_chart(df):
         paper_bgcolor="#ffffff",
         plot_bgcolor="#ffffff",
         font=dict(family="Plus Jakarta Sans, sans-serif", color="#0f172a", size=11),
-        margin=dict(l=45, r=45, t=40, b=40),
+        margin=dict(l=50, r=55, t=45, b=45),
         height=320,
         legend=dict(
             orientation="h",
@@ -577,14 +598,15 @@ def create_live_reward_chart(df):
             tickfont=dict(color="#0f172a")
         ),
         yaxis=dict(
-            title=dict(text="Step Reward (+ve / -ve)", font=dict(color="#8b5cf6", size=11)),
+            title=dict(text="Step Reward", font=dict(color="#8b5cf6", size=11)),
+            range=y1_range,
             showgrid=True,
             gridcolor="#f1f5f9",
             linecolor="#cbd5e1",
             tickfont=dict(color="#8b5cf6"),
             zeroline=True,
-            zerolinecolor="#64748b",
-            zerolinewidth=1.8
+            zerolinecolor="#334155",
+            zerolinewidth=1.5
         ),
         yaxis2=dict(
             title=dict(text="Cumulative Return", font=dict(color="#0284c7", size=11)),
@@ -592,7 +614,8 @@ def create_live_reward_chart(df):
             side="right",
             showgrid=False,
             linecolor="#cbd5e1",
-            tickfont=dict(color="#0284c7")
+            tickfont=dict(color="#0284c7"),
+            autorange=True
         )
     )
     return fig
@@ -953,26 +976,11 @@ if start_sim:
                 try:
                     chart_df = pd.DataFrame(chart_history).set_index("Time (s)")
                     fig_live = create_live_line_chart(chart_df)
-                    chart_key_counter[0] += 1
                     chart_area_traffic.plotly_chart(
                         fig_live,
                         use_container_width=True,
                         theme=None,
-                        key=f"live_traffic_chart_{chart_key_counter[0]}"
-                    )
-                except Exception:
-                    pass
-
-            if reward_history:
-                try:
-                    rew_df = pd.DataFrame(reward_history).set_index("Time (s)")
-                    fig_reward = create_live_reward_chart(rew_df)
-                    chart_key_counter[0] += 1
-                    chart_area_reward.plotly_chart(
-                        fig_reward,
-                        use_container_width=True,
-                        theme=None,
-                        key=f"live_reward_chart_{chart_key_counter[0]}"
+                        key="live_traffic_chart_main"
                     )
                 except Exception:
                     pass
@@ -1074,12 +1082,11 @@ if start_sim:
                 try:
                     rew_df = pd.DataFrame(reward_history).set_index("Time (s)")
                     fig_reward = create_live_reward_chart(rew_df)
-                    chart_key_counter[0] += 1
                     chart_area_reward.plotly_chart(
                         fig_reward,
                         use_container_width=True,
                         theme=None,
-                        key=f"live_reward_chart_{chart_key_counter[0]}"
+                        key="live_reward_chart_main"
                     )
                 except Exception:
                     pass
